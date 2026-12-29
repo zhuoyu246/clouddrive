@@ -1,0 +1,7 @@
+syntax = "proto3";
+package clouddrive.v1;
+import "google/protobuf/wrappers.proto";
+// The bytes payload contains a versioned JSON command or response.
+service Dispatch {
+  rpc Call(google.protobuf.BytesValue) returns (google.protobuf.BytesValue);
+}

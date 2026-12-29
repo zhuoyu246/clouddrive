@@ -1,0 +1,15 @@
+stages: [verify, pipeline]
+verify:
+  stage: verify
+  image: golang:1.23-alpine
+  script:
+    - go mod download
+    - go test -mod=mod ./...
+    - go vet -mod=mod ./...
+jenkins:
+  stage: pipeline
+  image: curlimages/curl:8.12.1
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - 'curl --fail --silent --show-error --user "$JENKINS_USER:$JENKINS_TOKEN" --data-urlencode "REVISION=$CI_COMMIT_SHA" "$JENKINS_URL/job/$JENKINS_JOB/buildWithParameters"'

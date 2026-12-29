@@ -1,0 +1,17 @@
+groups:
+  - name: clouddrive
+    rules:
+      - alert: CloudDriveHTTPFailures
+        expr: sum(rate(clouddrive_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(clouddrive_http_requests_total[5m])), 0.001) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: CloudDrive HTTP error rate exceeds 5 percent
+      - alert: CloudDriveRPCFailures
+        expr: sum by (role) (rate(clouddrive_rpc_calls_total{result="error"}[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: CloudDrive RPC errors are increasing

@@ -1,0 +1,447 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: clouddrive
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clouddrive-config
+  namespace: clouddrive
+data:
+  CONSUL_URL: http://consul:8500
+  RPC_ADDRESS: ":9000"
+  REDIS_URL: redis://redis:6379/0
+  AUTO_MIGRATE: "false"
+  CEPH_ENDPOINT: ceph.example.internal:7480
+  CEPH_SECURE: "true"
+  CEPH_BUCKET: clouddrive
+  OSS_ENDPOINT: https://oss-cn-hangzhou.aliyuncs.com
+  OSS_BUCKET: replace-with-existing-bucket
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: clouddrive
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /metrics
+      labels:
+        app: gateway
+    spec:
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      containers:
+        - name: gateway
+          image: harbor.example.com/clouddrive/gateway:dev
+          ports:
+            - containerPort: 8080
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: clouddrive-config
+            - secretRef:
+                name: clouddrive-secrets
+          env:
+            - name: SERVICE_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 1Gi, ephemeral-storage: 20Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: account
+  namespace: clouddrive
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: account
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /metrics
+      labels:
+        app: account
+    spec:
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      containers:
+        - name: account
+          image: harbor.example.com/clouddrive/account:dev
+          ports:
+            - containerPort: 9000
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: clouddrive-config
+            - secretRef:
+                name: clouddrive-secrets
+          env:
+            - name: SERVICE_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 1Gi, ephemeral-storage: 20Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upload
+  namespace: clouddrive
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: upload
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /metrics
+      labels:
+        app: upload
+    spec:
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      containers:
+        - name: upload
+          image: harbor.example.com/clouddrive/upload:dev
+          ports:
+            - containerPort: 9000
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: clouddrive-config
+            - secretRef:
+                name: clouddrive-secrets
+          env:
+            - name: SERVICE_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 1Gi, ephemeral-storage: 20Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: download
+  namespace: clouddrive
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: download
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /metrics
+      labels:
+        app: download
+    spec:
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      containers:
+        - name: download
+          image: harbor.example.com/clouddrive/download:dev
+          ports:
+            - containerPort: 9000
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: clouddrive-config
+            - secretRef:
+                name: clouddrive-secrets
+          env:
+            - name: SERVICE_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 1Gi, ephemeral-storage: 20Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transfer
+  namespace: clouddrive
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: transfer
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /metrics
+      labels:
+        app: transfer
+    spec:
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      containers:
+        - name: transfer
+          image: harbor.example.com/clouddrive/transfer:dev
+          ports:
+            - containerPort: 9000
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: clouddrive-config
+            - secretRef:
+                name: clouddrive-secrets
+          env:
+            - name: SERVICE_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 1Gi, ephemeral-storage: 20Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: database
+  namespace: clouddrive
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: database
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /metrics
+      labels:
+        app: database
+    spec:
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      containers:
+        - name: database
+          image: harbor.example.com/clouddrive/database:dev
+          ports:
+            - containerPort: 9000
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: clouddrive-config
+            - secretRef:
+                name: clouddrive-secrets
+          env:
+            - name: SERVICE_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 1Gi, ephemeral-storage: 20Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: clouddrive
+spec:
+  selector:
+    app: gateway
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: clouddrive
+  namespace: clouddrive
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: drive.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 80

@@ -1,0 +1,121 @@
+name: clouddrive
+x-common: &common
+  restart: unless-stopped
+  networks: [drive]
+  environment: &environment
+    CONSUL_URL: http://consul:8500
+    RPC_ADDRESS: ":9000"
+    MYSQL_DSN: "clouddrive:${MYSQL_PASSWORD}@tcp(mysql:3306)/clouddrive?parseTime=true&charset=utf8mb4"
+    AUTO_MIGRATE: "true"
+    REDIS_URL: redis://redis:6379/0
+    RABBITMQ_URL: "amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/"
+    JWT_SECRET: "${JWT_SECRET}"
+    RPC_SIGNING_KEY: "${RPC_SIGNING_KEY}"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
+    OTEL_INSECURE: "${OTEL_INSECURE:-false}"
+    CEPH_ENDPOINT: "${CEPH_ENDPOINT}"
+    CEPH_SECURE: "${CEPH_SECURE}"
+    CEPH_ACCESS_KEY: "${CEPH_ACCESS_KEY}"
+    CEPH_SECRET_KEY: "${CEPH_SECRET_KEY}"
+    CEPH_BUCKET: "${CEPH_BUCKET}"
+    OSS_ENDPOINT: "${OSS_ENDPOINT}"
+    OSS_ACCESS_KEY: "${OSS_ACCESS_KEY}"
+    OSS_SECRET_KEY: "${OSS_SECRET_KEY}"
+    OSS_BUCKET: "${OSS_BUCKET}"
+services:
+  consul:
+    image: hashicorp/consul:1.20
+    command: agent -dev -client=0.0.0.0
+    networks: [drive]
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: clouddrive
+      MYSQL_USER: clouddrive
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+    volumes: [mysql-data:/var/lib/mysql]
+    networks: [drive]
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --appendonly, "yes", --appendfsync, everysec]
+    volumes: [redis-data:/data]
+    networks: [drive]
+  rabbitmq:
+    image: rabbitmq:4.0-management
+    hostname: rabbitmq
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD}"
+    networks: [drive]
+  traefik:
+    image: traefik:v3.3
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports: ["8080:80"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [drive]
+  gateway:
+    <<: *common
+    image: "${IMAGE_PREFIX}/gateway:${IMAGE_TAG:-dev}"
+    build:
+      context: ../..
+      args: {SERVICE: gateway}
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.drive.rule: "PathPrefix(`/`)"
+      traefik.http.services.drive.loadbalancer.server.port: "8080"
+  account:
+    <<: *common
+    image: "${IMAGE_PREFIX}/account:${IMAGE_TAG:-dev}"
+    build:
+      context: ../..
+      args: {SERVICE: account}
+    environment:
+      <<: *environment
+      SERVICE_HOST: account
+  upload:
+    <<: *common
+    image: "${IMAGE_PREFIX}/upload:${IMAGE_TAG:-dev}"
+    build:
+      context: ../..
+      args: {SERVICE: upload}
+    environment:
+      <<: *environment
+      SERVICE_HOST: upload
+  download:
+    <<: *common
+    image: "${IMAGE_PREFIX}/download:${IMAGE_TAG:-dev}"
+    build:
+      context: ../..
+      args: {SERVICE: download}
+    environment:
+      <<: *environment
+      SERVICE_HOST: download
+  transfer:
+    <<: *common
+    image: "${IMAGE_PREFIX}/transfer:${IMAGE_TAG:-dev}"
+    build:
+      context: ../..
+      args: {SERVICE: transfer}
+    environment:
+      <<: *environment
+      SERVICE_HOST: transfer
+  database:
+    <<: *common
+    image: "${IMAGE_PREFIX}/database:${IMAGE_TAG:-dev}"
+    build:
+      context: ../..
+      args: {SERVICE: database}
+    environment:
+      <<: *environment
+      SERVICE_HOST: database
+networks:
+  drive:
+volumes:
+  mysql-data:
+  redis-data:
+  rabbitmq-data:
