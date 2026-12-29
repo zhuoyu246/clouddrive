@@ -4,6 +4,35 @@
 
 基于 Go 微服务的云原生文件存储平台，支持账号、上传下载、哈希复用、分块续传与异步转存。
 
+## 产品工作台展示
+
+> 以下为 CloudDrive 产品界面设计效果图（AI 生成），基于项目的后端功能与部署设计，用于展示预期操作流程。图中的文件、任务进度和监控指标均为演示数据，当前仓库以 Go 后端及基础设施配置为主，尚未包含实际接入的 Web 前端。
+
+### 01 文件管理
+
+用户鉴权、文件上传与下载、SHA-256 文件标识、存储位置与转存入口。
+
+![CloudDrive file management](docs/showcase/01-file-management.png)
+
+### 02 上传中心
+
+秒传、8 MiB 分块上传、断点续传、文件合并校验与 Redis 上传任务状态。
+
+![CloudDrive upload and resume](docs/showcase/02-upload-resume.png)
+
+### 03 异步转储
+
+Ceph 与阿里云 OSS 之间的文件迁移，RabbitMQ 异步任务、重试及存储位置更新。
+
+![CloudDrive asynchronous transfer](docs/showcase/03-async-transfer.png)
+
+### 04 运维监控
+
+六个微服务、Consul 服务发现、Prometheus 与 OpenTelemetry 可观测性，以及 GitLab、Jenkins、Harbor、Kubernetes 部署流程。
+
+![CloudDrive service monitoring](docs/showcase/04-service-monitoring.png)
+
+
 ## 服务与架构
 
 | 服务 | 职责 |
